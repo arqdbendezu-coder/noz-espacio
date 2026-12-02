@@ -30,15 +30,21 @@ service cloud.firestore {
       match /finanzas/{id} { allow read, write: if isAdmin(ws); }
       // Notificaciones: cada uno lee las suyas; cualquiera del equipo puede avisar.
       match /avisos/{id} {
-        allow read: if approved(ws) && (resource.data.para == request.auth.uid || isAdmin(ws));
+        allow read: if approved(ws) && (resource.data.para == request.auth.uid || resource.data.de == request.auth.uid || isAdmin(ws));
         allow create: if approved(ws) && request.resource.data.de == request.auth.uid;
         allow update: if approved(ws) && resource.data.para == request.auth.uid;
         allow delete: if isAdmin(ws);
       }
+      // Celulares que reciben notificaciones: cada uno registra los suyos.
+      match /push/{id} {
+        allow read: if approved(ws);
+        allow create, update: if approved(ws) && request.resource.data.uid == request.auth.uid;
+        allow delete: if approved(ws) && (resource.data.uid == request.auth.uid || isAdmin(ws));
+      }
       // Clientes, obras, tareas, visitas, proveedores, compras, documentos.
       match /{col}/{id} {
-        allow read: if approved(ws) && !(col in ['members', 'finanzas', 'avisos']);
-        allow write: if canWrite(ws) && !(col in ['members', 'finanzas', 'avisos'])
+        allow read: if approved(ws) && !(col in ['members', 'finanzas', 'avisos', 'push']);
+        allow write: if canWrite(ws) && !(col in ['members', 'finanzas', 'avisos', 'push'])
           && (role(ws) != 'colaborador' || col in ['tareas', 'visitas', 'documentos', 'compras'] || (col == 'obras' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentarios'])));
       }
     }

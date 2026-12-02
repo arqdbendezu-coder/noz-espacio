@@ -280,7 +280,7 @@ const Fire = {
       if (col === 'finanzas' && !canFinance()) { S.data.finanzas = []; return; }
       const cref = F.collection(this.db, 'workspaces', WS_ID, col);
       this.unsubs.push(F.onSnapshot(col === 'avisos' ? F.query(cref, F.where('para', '==', S.me.id)) : cref, s => {
-        S.data[col] = s.docs.map(d => ({ id:d.id, ...d.data() })); render();
+        S.data[col] = s.docs.map(d => ({ id:d.id, ...d.data() })); render(); if (col === 'avisos' || S.openAviso) openPendingAviso();
       }, e => console.warn(col, e.code)));
     });
     if (first) { showApp(); first = false; }
@@ -404,7 +404,7 @@ function renderSection() {
     case 'agenda': return viewAgenda();
     case 'finanzas': return viewFinanzas();
     case 'equipo': return viewEquipo();
-    case 'ajustes': return viewAjustes();
+    case 'ajustes': setTimeout(renderPushCard); return viewAjustes();
     default: return viewGeneric(SEC_COL[sec], sec);
   }
 }
@@ -685,6 +685,54 @@ function viewEquipo() {
     <div class="row" style="cursor:default;align-items:flex-start"><div class="grow"><b>Vistas con PIN</b><small style="white-space:normal">Además de los roles, el titular puede pedir un PIN para abrir secciones sensibles (por ejemplo Finanzas) en un equipo compartido. Usa «Restringir con PIN» arriba de cada sección.</small></div></div></div></section></div>`;
 }
 
+/* ---------- Notificaciones al celular (Web Push) ---------- */
+S.openAviso = new URLSearchParams(location.search).get('aviso');
+function openPendingAviso() {
+  const a = S.openAviso && byId('avisos', S.openAviso); if (!a || !byId(a.col, a.refId)) return;
+  S.openAviso = null; history.replaceState(null, '', location.pathname + location.search.replace(/[?&]aviso=[^&]*/, '').replace(/^&/, '?'));
+  if (!a.leido) db.update('avisos', a.id, { leido:true }); openFicha(a.col, a.refId);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.aviso) { S.openAviso = e.data.aviso; openPendingAviso(); } });
+const Push = {
+  key: window.NOZ_VAPID_PUBLIC || '', url: window.NOZ_PUSH_URL || '',
+  ready() { return S.mode === 'firebase' && !!this.key && !!this.url; },
+  supported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
+  standaloneNeeded() { return /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches; },
+  async sub() { const r = await navigator.serviceWorker.ready; return r.pushManager.getSubscription(); },
+  async id(endpoint) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint)); return [...new Uint8Array(b)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join(''); },
+  async state() {
+    if (!this.ready()) return 'off';
+    if (this.standaloneNeeded()) return 'ios';
+    if (!this.supported()) return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    try { return (await this.sub()) ? 'on' : 'idle'; } catch { return 'idle'; }
+  },
+  async enable() {
+    if (await Notification.requestPermission() !== 'granted') { toast('Permiso de notificaciones no concedido'); return renderPushCard(); }
+    const r = await navigator.serviceWorker.ready;
+    const k = Uint8Array.from(atob(this.key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = (await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:k });
+    const j = sub.toJSON();
+    await Fire.F.setDoc(Fire.ref('push', await this.id(j.endpoint)), { uid:S.me.id, endpoint:j.endpoint, p256dh:j.keys.p256dh, auth:j.keys.auth, equipo:navigator.userAgent.slice(0, 120), creado:nowISO() });
+    toast('Notificaciones activadas en este dispositivo'); renderPushCard();
+  },
+  async disable() {
+    const sub = await this.sub(); if (sub) { try { await Fire.F.deleteDoc(Fire.ref('push', await this.id(sub.endpoint))); } catch {} await sub.unsubscribe(); }
+    toast('Notificaciones desactivadas en este dispositivo'); renderPushCard();
+  },
+  async send(avisoId) {
+    if (!this.ready()) return;
+    try { const t = await Fire.auth.currentUser.getIdToken(); fetch(this.url, { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + t }, body:JSON.stringify({ ws:WS_ID, aviso:avisoId }) }).catch(() => {}); } catch {}
+  },
+};
+async function renderPushCard() {
+  const box = $('#pushcard'); if (!box) return;
+  const st = await Push.state();
+  const msg = { off:'Todavía no está conectado el servicio que envía las notificaciones.', ios:'En iPhone y iPad primero agrega NOZ a la pantalla de inicio (Safari → Compartir → Agregar a inicio) y ábrela desde ese ícono.', unsupported:'Este navegador no permite notificaciones. Usa Safari (iPhone) o Chrome (Android).', denied:'Bloqueaste las notificaciones. Actívalas en Ajustes del teléfono → Notificaciones → NOZ.', idle:'Recibe en este dispositivo los avisos cuando te asignen una tarea, completen una que creaste o te mencionen con @.', on:'Activadas en este dispositivo.' }[st];
+  box.innerHTML = `<h2>Notificaciones en este celular</h2><p class="muted small" style="margin:6px 0 12px">${msg}</p>
+    ${st === 'idle' ? `<button class="btn pri" data-act="push-on">${ic('bell')} Activar notificaciones</button>` : ''}${st === 'on' ? `<button class="btn" data-act="push-off">Desactivar</button>` : ''}`;
+}
+
 /* ---------- Ajustes ---------- */
 function viewAjustes() {
   const r = S.settings.restringidas || [];
@@ -700,6 +748,7 @@ function viewAjustes() {
    <section class="card"><h2>Copias de seguridad</h2><p class="muted small" style="margin:6px 0 12px">Descarga todo el espacio en un archivo Excel (una hoja por sección) o en JSON para restaurarlo.</p>
     <div class="sec-actions"><button class="btn" data-act="backup-xlsx">${ic('down')} Todo en Excel</button><button class="btn" data-act="backup-json">${ic('down')} Copia JSON</button>
     ${S.mode === 'demo' ? `<button class="btn danger" data-act="reset">Restablecer datos de ejemplo</button>` : ''}</div></section>
+   <section class="card" id="pushcard"></section>
    <section class="card"><h2>Instalar como app</h2><p class="muted small" style="margin:6px 0 12px">En iPhone: abre el sistema en Safari, toca Compartir y luego «Agregar a inicio». En Android o computadora: usa el botón de instalar del navegador${S.install ? ' o el de abajo' : ''}.</p>
     ${S.install ? `<button class="btn pri" data-act="install">Instalar NOZ</button>` : ''}
     <p class="small muted" style="margin:10px 0 0">Conexión: <b>${S.mode === 'firebase' ? 'Firebase (Google + base de datos en la nube)' : 'Modo demostración (solo este navegador)'}</b></p></section>
@@ -786,8 +835,19 @@ function openForm(col, id, preset = {}) {
     }, id ? 'Guardar cambios' : 'Crear');
 }
 function notifyAssign(col, r, prev) {
-  if (col !== 'tareas' || !r.responsable || r.responsable === S.me.id || (prev && prev.responsable === r.responsable)) return;
-  db.add('avisos', { id:newId(), para:r.responsable, de:S.me.id, texto:`${S.me.alias} te asignó la tarea «${r.titulo}»`, col:'tareas', refId:r.id, fecha:nowISO(), leido:false });
+  if (col !== 'tareas') return;
+  if (r.responsable && r.responsable !== S.me.id && !(prev && prev.responsable === r.responsable))
+    notify(r.responsable, `${S.me.alias} te asignó la tarea «${r.titulo}»`, 'tareas', r.id);
+  if (prev && prev.estado !== 'Hecha' && r.estado === 'Hecha') {
+    const para = new Set([r.creadoPor, r.responsable].filter(x => x && x !== S.me.id));
+    para.forEach(u => notify(u, `${S.me.alias} completó la tarea «${r.titulo}»`, 'tareas', r.id));
+  }
+}
+// Crea el aviso dentro de la app y, si hay enviador configurado, lo manda al celular.
+async function notify(para, texto, col, refId) {
+  const a = { id:newId(), para, de:S.me.id, texto, col, refId, fecha:nowISO(), leido:false };
+  await db.add('avisos', a);
+  Push.send(a.id);
 }
 
 /* ---------- Ficha ---------- */
@@ -840,7 +900,7 @@ async function addComment(text) {
   const tags = new Set([...text.matchAll(/@([\p{L}\p{N}_]+)/gu)].map(x => norm(x[1])));
   const to = S.members.filter(m => tags.has(norm(m.alias)) && m.id !== S.me.id && m.estado === 'aprobado');
   const name = SCHEMA[col].title(r);
-  for (const m of to) await db.add('avisos', { id:newId(), para:m.id, de:S.me.id, texto:`${S.me.alias} te mencionó en «${name}»: ${text.trim().slice(0, 90)}`, col, refId:id, fecha:nowISO(), leido:false });
+  for (const m of to) await notify(m.id, `${S.me.alias} te mencionó en «${name}»: ${text.trim().slice(0, 90)}`, col, id);
   if (to.length) toast(`Aviso enviado a ${to.map(m => '@' + m.alias).join(', ')}`);
   renderFicha(true);
 }
@@ -965,7 +1025,7 @@ document.addEventListener('click', async e => {
     case 'view': S.ui.view[col] = el.dataset.v; store.set('noz-view', S.ui.view); return render();
     case 'ft': S.ui.ft = el.dataset.v; return render();
     case 'mias': S.ui.mias = !S.ui.mias; return render();
-    case 'done': { const t = byId('tareas', id); return db.update('tareas', id, { estado:t.estado === 'Hecha' ? 'Por hacer' : 'Hecha' }); }
+    case 'done': { const t = byId('tareas', id); const prev = { ...t }; const estado = t.estado === 'Hecha' ? 'Por hacer' : 'Hecha'; notifyAssign('tareas', { ...prev, estado }, prev); return db.update('tareas', id, { estado }); }
     case 'cal': { const n = +el.dataset.n; const b = S.ui.cal ? parseISO(S.ui.cal + '-01') : new Date(); const d = n ? new Date(b.getFullYear(), b.getMonth() + n, 1) : new Date(); S.ui.cal = isoLocal(d).slice(0, 7); if (!n) S.ui.calSel = today(); return render(); }
     case 'day': S.ui.calSel = el.dataset.d; return render();
     case 'export': return openExport(col);
@@ -994,6 +1054,8 @@ document.addEventListener('click', async e => {
     case 'member': return openMember(id);
     case 'reject': { const m = member(id); return confirmBox('Rechazar solicitud', `¿Rechazar el acceso de ${esc(m.nombre)}?`, () => db.setMember(id, { estado:'rechazado', rol:'pendiente' }), 'Rechazar'); }
     case 'as': { const m = member(id); if (!m) return; S.me = m; Demo.save(); closeFicha(); if (!canSee(S.ui.sec)) S.ui.sec = 'panel'; toast(`Ahora ves el sistema como ${m.nombre}`); return render(); }
+    case 'push-on': return Push.enable().catch(e => { console.error(e); toast('No se pudo activar: ' + (e.message || e)); });
+    case 'push-off': return Push.disable().catch(e => toast('No se pudo desactivar: ' + (e.message || e)));
     case 'install': if (S.install) { S.install.prompt(); S.install = null; } return;
     case 'mpick': { const ta = $('textarea[data-mention]'); if (!ta) return; const pos = ta.selectionStart; const before = ta.value.slice(0, pos).replace(/@[\p{L}\p{N}_]*$/u, '@' + el.dataset.v + ' '); ta.value = before + ta.value.slice(pos); S.ui.draft = ta.value; $('#mpop').hidden = true; ta.focus(); ta.setSelectionRange(before.length, before.length); return; }
   }
@@ -1046,7 +1108,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('dragstart', e => { const c = e.target.closest && e.target.closest('[data-drag]'); if (c) { e.dataTransfer.setData('text/plain', c.dataset.drag); e.dataTransfer.effectAllowed = 'move'; } });
 document.addEventListener('dragover', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (col) { e.preventDefault(); document.querySelectorAll('.kcol.over').forEach(x => x !== col && x.classList.remove('over')); col.classList.add('over'); } });
 document.addEventListener('dragleave', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('over'); });
-document.addEventListener('drop', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (!col) return; e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); const r = byId(col.dataset.drop, id); if (r && r[col.dataset.field] !== col.dataset.val) db.update(col.dataset.drop, id, { [col.dataset.field]:col.dataset.val }); });
+document.addEventListener('drop', e => { const col = e.target.closest && e.target.closest('[data-drop]'); if (!col) return; e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); const r = byId(col.dataset.drop, id); if (r && r[col.dataset.field] !== col.dataset.val) { const prev = { ...r }, p = { [col.dataset.field]:col.dataset.val }; notifyAssign(col.dataset.drop, { ...prev, ...p }, prev); db.update(col.dataset.drop, id, p); } });
 function afterRender() {}
 
 /* ================= Datos de ejemplo ================= */
