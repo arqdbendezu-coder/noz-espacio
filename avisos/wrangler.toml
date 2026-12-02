@@ -1,0 +1,11 @@
+# Enviador de notificaciones al celular de NOZ (Cloudflare Worker).
+# La clave privada NO va aquí: se agrega en Cloudflare como secreto VAPID_PRIVATE.
+name = "noz-avisos"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+VAPID_PUBLIC = "BLZ9j5YpexI6KwGIeyKBOLdcREkovsI-VX-L_LdaVbx4VgI1j1NVzT4tAmD7khRpcf0lOidnbcczhHBHHw1cfKA"
+PROJECT_ID = "noz-arquitectos"
+ORIGIN = "https://arqdbendezu-coder.github.io"
