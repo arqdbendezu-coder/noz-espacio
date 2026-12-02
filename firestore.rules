@@ -1,0 +1,46 @@
+rules_version = '2';
+// Reglas de seguridad de NOZ · Espacio de trabajo.
+// Cambia el correo del titular si usas otro Gmail (debe coincidir con firebase-config.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function titularEmail() { return 'info@nozarquitectos.com'; }
+    function signedIn() { return request.auth != null; }
+    function me(ws) { return get(/databases/$(database)/documents/workspaces/$(ws)/members/$(request.auth.uid)).data; }
+    function isMember(ws) { return signedIn() && exists(/databases/$(database)/documents/workspaces/$(ws)/members/$(request.auth.uid)); }
+    function approved(ws) { return isMember(ws) && me(ws).estado == 'aprobado'; }
+    function role(ws) { return me(ws).rol; }
+    function isAdmin(ws) { return approved(ws) && role(ws) in ['titular', 'admin']; }
+    function canWrite(ws) { return approved(ws) && role(ws) in ['titular', 'admin', 'arquitecto', 'colaborador']; }
+
+    match /workspaces/{ws} {
+      allow read: if approved(ws);
+      allow create: if signedIn() && request.auth.token.email == titularEmail() && request.resource.data.owner == request.auth.uid;
+      allow update: if isAdmin(ws);
+
+      match /members/{uid} {
+        allow read: if approved(ws) || (signedIn() && request.auth.uid == uid);
+        // Solicitud de acceso desde el enlace de invitación: siempre entra como pendiente.
+        allow create: if signedIn() && request.auth.uid == uid && (
+          (request.resource.data.estado == 'pendiente' && request.resource.data.rol == 'pendiente') ||
+          (request.auth.token.email == titularEmail() && request.resource.data.rol == 'titular')
+        );
+        allow update, delete: if isAdmin(ws);
+      }
+      // Finanzas: solo titular y administradores.
+      match /finanzas/{id} { allow read, write: if isAdmin(ws); }
+      // Notificaciones: cada uno lee las suyas; cualquiera del equipo puede avisar.
+      match /avisos/{id} {
+        allow read: if approved(ws) && (resource.data.para == request.auth.uid || isAdmin(ws));
+        allow create: if approved(ws) && request.resource.data.de == request.auth.uid;
+        allow update: if approved(ws) && resource.data.para == request.auth.uid;
+        allow delete: if isAdmin(ws);
+      }
+      // Clientes, obras, tareas, visitas, proveedores, compras, documentos.
+      match /{col}/{id} {
+        allow read: if approved(ws) && !(col in ['members', 'finanzas', 'avisos']);
+        allow write: if canWrite(ws) && !(col in ['members', 'finanzas', 'avisos'])
+          && (role(ws) != 'colaborador' || col in ['tareas', 'visitas', 'documentos', 'compras'] || (col == 'obras' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentarios'])));
+      }
+    }
+  }
+}
