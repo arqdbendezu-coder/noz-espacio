@@ -1,6 +1,6 @@
 // Guarda la interfaz para abrir rápido y sin conexión. Los datos los maneja Firestore (con su propia caché).
-const CACHE = 'noz-v1';
-const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'firebase-config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png'];
+const CACHE = 'noz-v2';
+const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'firebase-config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'img/casa-coral.jpg', 'img/formma.jpg', 'img/bigboy.jpg', 'img/terraza-pb.jpg', 'img/intiwarma-mf.jpg', 'img/casa-terra.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

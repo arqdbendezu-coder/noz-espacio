@@ -1,11 +1,11 @@
 {
-  "name": "NOZ Arquitectos · Espacio de trabajo",
+  "name": "NOZ arquitectos · Espacio de trabajo",
   "short_name": "NOZ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#16181b",
-  "theme_color": "#16181b",
+  "background_color": "#0b0b0c",
+  "theme_color": "#0b0b0c",
   "lang": "es",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

@@ -26,7 +26,7 @@ const sum = (arr, f) => arr.reduce((a, x) => a + num(f(x)), 0);
 const nowISO = () => new Date().toISOString();
 const aliasFrom = name => { const w = String(name || 'Usuario').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}]/gu, ''); return w ? w[0].toUpperCase() + w.slice(1) : 'Usuario'; };
 const initials = name => String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-const AV_COLORS = ['#d6401f','#1f5fbf','#2f7a4f','#6a4fb0','#a86a12','#16181b','#b8322e','#0f7c86'];
+const AV_COLORS = ['#3c62d6','#0b0b0c','#5985f9','#2f7a4f','#6a4fb0','#a86a12','#4d4d52','#0f7c86'];
 const avColor = id => AV_COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV_COLORS.length];
 async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
@@ -67,7 +67,16 @@ const IP = {
 };
 const ic = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${IP[n] || ''}</svg>`;
 const GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
-const LOGO = `<div class="brand"><div><span class="logo">noz<i></i></span><small>ARQUITECTOS</small></div></div>`;
+const LOGO = `<div class="brand"><span class="logo"><span class="logo-o"></span><span>NOZ arquitectos</span></span></div>`;
+const OBRAS_NOZ = [['casa-coral','Casa Coral','Asia · 2026'],['formma','FORMMA','Miraflores · fitness'],['bigboy','BIGBOY','El Polo · 2026'],['terraza-pb','Terraza PB','Miraflores · 2025'],['intiwarma-mf','Intiwarma','Miraflores · 2025'],['casa-terra','Casa Terra','Cieneguilla · 2025']];
+const PILARES = [
+  ['Un equipo, un responsable','Arquitectura, interiorismo e ingeniería bajo un mismo techo. Si algo falla, sabes exactamente a quién llamar.'],
+  ['Diseñado para construirse','Cada decisión pasa primero por una pregunta: ¿esto se puede construir tal como se ve? Si no, se resuelve antes.'],
+  ['Presupuesto con sustento técnico','Cada partida sale de un análisis de costo unitario, no de una estimación a ojo.'],
+  ['Documentación que sí sirve','Planos y especificaciones listos para construir sin ambigüedad.'],
+  ['Menos errores, más control','Los conflictos entre especialidades se detectan a tiempo en el papel, no en obra.'],
+  ['Comunicación constante','El cliente sabe en qué etapa está su proyecto sin tener que preguntar: se lo decimos antes de que lo necesite.'],
+];
 
 /* ================= Esquemas ================= */
 const OPT = {
@@ -304,37 +313,23 @@ function showMsg(title, html, withLogout) {
   root().innerHTML = `<div class="center"><div class="card" style="max-width:460px;display:grid;gap:14px;justify-items:center;padding:28px">${LOGO}<h2>${esc(title)}</h2><p class="muted" style="margin:0">${html}</p>
   ${withLogout ? `<button class="btn" data-act="logout">${ic('out')} Salir y usar otra cuenta</button>` : ''}</div></div>`;
 }
-function planArt() {
-  // Planta dibujada a línea: muros, puertas con arco, cotas.
-  return `<svg class="plan" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <defs><pattern id="gr" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#ffffff" stroke-opacity=".05"/></pattern>
-  <pattern id="ht" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V6" stroke="#ecebe7" stroke-opacity=".35"/></pattern></defs>
-  <rect width="600" height="600" fill="url(#gr)"/>
-  <g fill="none" stroke="#ecebe7" stroke-opacity=".55" stroke-width="2">
-   <path d="M150 120H520V470H150Z"/><path d="M150 300H330V470M330 120V250M330 300H520M430 300V470"/>
-   <path d="M330 250A50 50 0 0 1 380 300" stroke-dasharray="3 4"/><path d="M430 400A45 45 0 0 0 475 355" stroke-dasharray="3 4"/>
-  </g>
-  <rect x="150" y="114" width="370" height="6" fill="url(#ht)"/><rect x="514" y="120" width="6" height="350" fill="url(#ht)"/>
-  <g stroke="#f0643f" stroke-width="1.4" fill="#f0643f" font-family="IBM Plex Mono,monospace" font-size="11">
-   <path d="M150 510H520M150 504V516M520 504V516"/><text x="318" y="530" stroke="none" text-anchor="middle">12.40</text>
-   <path d="M560 120V470M554 120H566M554 470H566"/><text x="574" y="300" stroke="none" transform="rotate(90 574 300)" text-anchor="middle">11.75</text>
-  </g>
-  <g fill="#ecebe7" fill-opacity=".6" font-family="Inter,sans-serif" font-size="11"><text x="200" y="210">ESTAR</text><text x="390" y="210">COCINA</text><text x="200" y="390">DORM. 1</text><text x="350" y="390">BAÑO</text><text x="450" y="390">DORM. 2</text></g>
-  </svg>`;
-}
 function showLogin() {
   S.screen = 'login';
   const fb = S.mode === 'firebase';
   root().innerHTML = `<div class="login">
-   <div class="login-art">${planArt()}${LOGO.replace('brand', 'brand')}
-    <div class="claim"><h1>El estudio entero, en una sola lámina.</h1><p>Clientes, obras, tareas, visitas, proveedores, compras, documentos y honorarios de NOZ, ordenados en un solo lugar y en todos tus dispositivos.</p></div></div>
+   <div class="login-art">${LOGO}
+    <div class="mosaic">${OBRAS_NOZ.map(([f, n, m]) => `<figure class="tile"><img src="img/${f}.jpg" alt="${esc(n)}" loading="lazy"><figcaption><b>${esc(n)}</b>${esc(m)}</figcaption></figure>`).join('')}</div>
+    <div class="claim"><h1>Lo que <em>prometemos</em> es lo que <em>construimos</em>.</h1><p>Clientes, obras, tareas, visitas, proveedores y honorarios del estudio, en un solo lugar y con un mismo equipo.</p></div>
+   </div>
    <div class="login-box">
-    <h2>Entrar al espacio de trabajo</h2>
-    <p class="muted" style="margin:0">Usa tu cuenta de Gmail. Si te invitaron, entra con el mismo correo que compartiste con el titular.</p>
+    <div class="eyebrow">Espacio de trabajo</div>
+    <h2>Hola de nuevo.</h2>
+    <p class="muted" style="margin:0">Entra con tu cuenta de Google. Si te invitaron, usa el mismo correo que compartiste con el titular de NOZ.</p>
     <button class="gbtn" data-act="login" ${fb ? '' : 'disabled'}>${GOOGLE_G} Continuar con Google</button>
-    ${fb ? '' : `<div class="note"><b>Modo demostración.</b> El acceso con Google se activa cuando el sistema se publica con su configuración de Firebase (ver la guía). Mientras tanto puedes probar todo con datos de ejemplo guardados solo en este navegador.</div>
+    ${fb ? '' : `<div class="note"><b>Modo demostración.</b> El acceso con Google se activa cuando el sistema se publica con su configuración de Firebase. Mientras tanto puedes probar todo con datos de ejemplo guardados solo en este navegador.</div>
     <button class="btn dark" data-act="demo" style="justify-content:center;min-height:48px">${ic('eye')} Probar con datos de ejemplo</button>`}
     ${hasInvite() ? `<div class="note">Tienes una <b>invitación al espacio de NOZ</b>. Al entrar, el titular recibirá tu solicitud.</div>` : ''}
+    <div class="login-foot">NOZ GLOBAL SOLUTIONS S.A.C. · Lima, Perú<br>Arquitectura · Interiorismo · Ingeniería · Construcción</div>
    </div></div>`;
 }
 function showApp() {
@@ -514,7 +509,8 @@ function viewPanel() {
     finK = `<div class="kpi"><span>Cobrado en ${MESES[d.getMonth()]}</span><b>${money(cobMes)}</b><small>Por cobrar: ${money(f.pend)}</small></div>`;
   } else finK = `<div class="kpi"><span>Documentos</span><b>${rows('documentos').length}</b><small>en tus obras</small></div>`;
   const urgentes = pend.filter(t => isLate(t) || t.prioridad === 'Urgente' || (t.vence && t.vence <= addDays(3))).sort(byDate('vence')).slice(0, 7);
-  return `<header class="sec-head"><div><h1>${saludo}, ${esc(S.me.alias || aliasFrom(S.me.nombre))}</h1><p style="text-transform:none">Hoy es ${fecha}. Esto es lo que pasa en ${esc(S.settings.nombre || 'NOZ Arquitectos')}.</p></div>
+  const pil = PILARES[(new Date().getDate()) % PILARES.length];
+  return `<header class="sec-head"><div><div class="eyebrow" style="margin-bottom:10px">${esc(S.settings.nombre || 'NOZ arquitectos')} · ${fecha}</div><h1>${saludo}, ${esc(S.me.alias || aliasFrom(S.me.nombre))}</h1><p>Esto es lo que toca hoy en el estudio.</p></div>
    <div class="sec-actions">${canEdit('tareas') ? `<button class="btn" data-act="new" data-col="tareas">${ic('plus')} Tarea</button>` : ''}${canEdit('visitas') ? `<button class="btn" data-act="new" data-col="visitas">${ic('plus')} Visita</button>` : ''}${canEdit('obras') ? `<button class="btn pri" data-act="new" data-col="obras">${ic('plus')} Nueva obra</button>` : ''}</div></header>
   <div class="kpis">
    <div class="kpi hl"><i class="tick"></i><span>Obras activas</span><b>${activas.length}</b><small>${enObra.length} en ejecución · ${Math.round(sum(enObra, o => o.superficie)).toLocaleString('es-PE')} m²</small></div>
@@ -527,16 +523,17 @@ function viewPanel() {
     <section class="card"><div class="card-h"><h2>Obras en curso</h2><button class="btn sm ghost" data-act="nav" data-sec="obras">Ver todas ${ic('right')}</button></div>
      ${activas.length ? `<div class="rows">${activas.sort(byDate('entrega')).map(o => { const p = progress(o.id); return `<div class="row" data-act="ficha" data-col="obras" data-id="${o.id}">
       <div class="grow"><b>${esc(o.nombre)}</b><small><span class="mono">${esc(o.codigo || '')}</span> · ${esc(o.etapa || '')} · entrega ${fmtDate(o.entrega)}</small></div>
-      <div style="width:120px" class="prog"><div class="bar ${p.p === 100 ? 'ok' : ''}"><i style="width:${p.p}%"></i></div><span>${p.p}%</span></div>${badge(o.estado)}</div>`; }).join('')}</div>` : emptyState('Sin obras activas', '')}
+      <div style="width:120px" class="prog"><div class="bar ${p.p === 100 ? 'ok' : ''}"><i style="width:${p.p}%"></i></div><span>${p.p}%</span></div>${badge(o.estado)}</div>`; }).join('')}</div>` : emptyState('Aún no hay obras en curso', 'Crea la primera con «Nueva obra». Lo que prometemos es lo que construimos.')}
     </section>
     <section class="card"><div class="card-h"><h2>Requiere atención</h2><button class="btn sm ghost" data-act="nav" data-sec="tareas">Ver tareas ${ic('right')}</button></div>
      ${urgentes.length ? `<div class="rows">${urgentes.map(t => `<div class="row" data-act="ficha" data-col="tareas" data-id="${t.id}"><div class="grow"><b>${esc(t.titulo)}</b><small>${esc(obraShort(t.obra))}${t.responsable ? ' · ' + esc(mname(t.responsable)) : ''}</small></div><span class="nowrap small ${isLate(t) ? 'late' : 'muted'}">${fmtDate(t.vence)}</span>${isLate(t) ? badge('Atrasada') : `<span class="prio ${esc(t.prioridad)}">${esc(t.prioridad)}</span>`}</div>`).join('')}</div>` : emptyState('Todo al día', 'No hay tareas atrasadas ni urgentes.')}
     </section>
    </div>
-   <section class="card"><div class="card-h"><h2>Esta semana</h2><button class="btn sm ghost" data-act="nav" data-sec="agenda">Agenda ${ic('right')}</button></div>
+   <div class="stackv"><section class="card"><div class="card-h"><h2>Esta semana</h2><button class="btn sm ghost" data-act="nav" data-sec="agenda">Agenda ${ic('right')}</button></div>
     ${semana.length ? `<div class="rows">${semana.map(e => { const dd = parseISO(e.d); return `<div class="row" data-act="ficha" data-col="${e.col}" data-id="${e.id}">
       <div class="date-tag"><b>${dd.getDate()}</b><small>${MES3[dd.getMonth()]}</small></div><div class="grow"><b>${esc(e.label)}</b><small>${e.kind === 'visita' ? 'Visita' : e.kind === 'tarea' ? 'Vence tarea' : 'Entrega de obra'}${e.t ? ' · ' + esc(e.t) : ''}${e.sub ? ' · ' + esc(e.sub) : ''}</small></div><i class="kind k-${e.kind}"></i></div>`; }).join('')}</div>` : emptyState('Semana libre', 'No hay visitas, entregas ni vencimientos en los próximos 7 días.')}
    </section>
+   <section class="card motto"><div class="eyebrow">Cómo trabajamos en NOZ</div><p>${esc(pil[0])}</p><small>${esc(pil[1])}</small></section></div>
   </div>`;
 }
 
