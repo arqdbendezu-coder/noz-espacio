@@ -363,3 +363,13 @@ table.stack td.act::before{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:640px){.row .prog{display:none}.row .grow b{white-space:normal}}
+
+/* ---------- Carita de finanzas ---------- */
+svg.face{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+svg.face path:last-child{stroke-width:2.6}
+.face-feliz{color:var(--ok)}.face-normal{color:var(--warn)}.face-triste{color:var(--bad)}
+.kpi.kpi-mood b{margin-top:6px}
+.mood-row{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.mood-row svg.face{width:52px;height:52px}
+.mood-row b{display:block;font-family:var(--display);font-size:18px}
+.mood-card .seg{display:flex;flex-wrap:wrap;gap:6px}

@@ -27,6 +27,8 @@ Además, en todas las secciones se puede **importar y exportar en Excel o CSV**,
 - **Colaborador/a**: solo ve las obras asignadas; edita tareas, visitas, compras y documentos, y comenta.
 - **Invitado**: solo lectura de las obras asignadas (para clientes o consultores).
 
+**Cifras solo para administración.** Los honorarios de cada obra, los cobros y los montos de compras solo los ven el titular y los administradores. Se guardan aparte (colección `cifras`) y las reglas de Firebase impiden que los demás los lean. El resto del equipo ve `••••` en lugar de los montos y, en el Panel, una carita (feliz, normal o triste) con el estado de las finanzas. En Finanzas, administración puede dejar la carita en automático o fijarla a mano. Quien registra una compra puede anotar su monto, pero después no lo ve.
+
 El **PIN** es una capa extra: el titular marca secciones (por ejemplo Finanzas) y se pide el PIN una vez por sesión en cada dispositivo, útil en computadoras compartidas. La protección real de los datos la dan los roles y las reglas de Firebase.
 
 ## Supuestos que tomé

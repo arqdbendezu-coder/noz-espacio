@@ -12,6 +12,12 @@ service cloud.firestore {
     function isAdmin(ws) { return approved(ws) && role(ws) in ['titular', 'admin']; }
     function canWrite(ws) { return approved(ws) && role(ws) in ['titular', 'admin', 'arquitecto', 'colaborador']; }
 
+    // Colecciones de trabajo que cada rol puede editar.
+    function writable(ws, col) {
+      return canWrite(ws) && !(col in ['members', 'finanzas', 'avisos', 'push', 'cifras'])
+          && (role(ws) != 'colaborador' || col in ['tareas', 'visitas', 'documentos', 'compras'] || (col == 'obras' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentarios'])));
+    }
+
     match /workspaces/{ws} {
       allow read: if approved(ws);
       allow create: if signedIn() && request.auth.token.email == titularEmail() && request.resource.data.owner == request.auth.uid;
@@ -28,6 +34,14 @@ service cloud.firestore {
       }
       // Finanzas: solo titular y administradores.
       match /finanzas/{id} { allow read, write: if isAdmin(ws); }
+      // Cifras privadas (honorarios de obras y montos de compras): solo administración las lee.
+      // El equipo puede anotar el monto de una compra, pero no leerlo.
+      match /cifras/{id} {
+        allow read: if isAdmin(ws);
+        allow create: if isAdmin(ws) || (canWrite(ws) && request.resource.data.col == 'compras');
+        allow update: if isAdmin(ws) || (canWrite(ws) && resource.data.col == 'compras' && request.resource.data.col == 'compras');
+        allow delete: if isAdmin(ws) || (canWrite(ws) && resource.data.col == 'compras');
+      }
       // Notificaciones: cada uno lee las suyas; cualquiera del equipo puede avisar.
       match /avisos/{id} {
         allow read: if approved(ws) && (resource.data.para == request.auth.uid || resource.data.de == request.auth.uid || isAdmin(ws));
@@ -43,9 +57,11 @@ service cloud.firestore {
       }
       // Clientes, obras, tareas, visitas, proveedores, compras, documentos.
       match /{col}/{id} {
-        allow read: if approved(ws) && !(col in ['members', 'finanzas', 'avisos', 'push']);
-        allow write: if canWrite(ws) && !(col in ['members', 'finanzas', 'avisos', 'push'])
-          && (role(ws) != 'colaborador' || col in ['tareas', 'visitas', 'documentos', 'compras'] || (col == 'obras' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comentarios'])));
+        allow read: if approved(ws) && !(col in ['members', 'finanzas', 'avisos', 'push', 'cifras']);
+        allow create, update: if writable(ws, col)
+          && !(col == 'obras' && 'honorarios' in request.resource.data)
+          && !(col == 'compras' && 'monto' in request.resource.data);
+        allow delete: if writable(ws, col);
       }
     }
   }

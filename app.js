@@ -65,6 +65,9 @@ const IP = {
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
 };
+const FACE = { feliz:'<circle cx="12" cy="12" r="9.5"/><path d="M8 14.2c1 1.6 2.4 2.4 4 2.4s3-.8 4-2.4"/><path d="M9 9.5v.5M15 9.5v.5"/>',
+  normal:'<circle cx="12" cy="12" r="9.5"/><path d="M8.5 15.5h7"/><path d="M9 9.5v.5M15 9.5v.5"/>',
+  triste:'<circle cx="12" cy="12" r="9.5"/><path d="M8 16.6c1-1.6 2.4-2.4 4-2.4s3 .8 4 2.4"/><path d="M9 9.5v.5M15 9.5v.5"/>' };
 const ic = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${IP[n] || ''}</svg>`;
 const GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
 const LOGO = `<div class="brand"><span class="logo"><span class="logo-o"></span><span>NOZ arquitectos</span></span></div>`;
@@ -107,7 +110,7 @@ const SCHEMA = {
   obras:{ label:'Obras', one:'obra', sub:'Cada proyecto en una sola ficha: tipología, etapa, estado, superficie y honorarios.', fields:[
     {k:'nombre',l:'Nombre de la obra',req:1,wide:1},{k:'codigo',l:'Código',ph:'Se genera solo'},{k:'cliente',l:'Cliente',t:'ref',ref:'clientes'},
     {k:'tipologia',l:'Tipología',t:'select',o:OPT.tipologia},{k:'etapa',l:'Etapa',t:'select',o:OPT.etapa},{k:'estado',l:'Estado',t:'select',o:OPT.estadoObra,badge:1},
-    {k:'ubicacion',l:'Ubicación'},{k:'superficie',l:'Superficie (m²)',t:'number'},{k:'honorarios',l:'Honorarios pactados',t:'money',fin:1},
+    {k:'ubicacion',l:'Ubicación'},{k:'superficie',l:'Superficie (m²)',t:'number'},{k:'honorarios',l:'Honorarios pactados',t:'money',fin:1,priv:1},
     {k:'inicio',l:'Inicio',t:'date'},{k:'entrega',l:'Entrega',t:'date'},{k:'equipo',l:'Equipo asignado',t:'members',wide:1},{k:'notas',l:'Notas',t:'textarea',wide:1}],
     cols:['_obra','cliente','etapa','entrega','estado','_avance'], title:r => r.nombre, def:{estado:'Diseño',etapa:'Anteproyecto'} },
   tareas:{ label:'Tareas', one:'tarea', sub:'Qué toca hacer, en qué obra, quién lo hace y para cuándo.', fields:[
@@ -125,7 +128,7 @@ const SCHEMA = {
     cols:['_prov','rubro','contacto','telefono','_comprasProv'], title:r => r.nombre },
   compras:{ label:'Compras y pedidos', one:'compra', sub:'Cotizaciones, pedidos y pagos a proveedores por obra.', fields:[
     {k:'descripcion',l:'Descripción',req:1,wide:1},{k:'obra',l:'Obra',t:'ref',ref:'obras'},{k:'proveedor',l:'Proveedor',t:'ref',ref:'proveedores'},
-    {k:'fecha',l:'Fecha',t:'date'},{k:'monto',l:'Monto',t:'money'},{k:'estado',l:'Estado',t:'select',o:OPT.estadoCompra,badge:1},{k:'notas',l:'Notas',t:'textarea',wide:1}],
+    {k:'fecha',l:'Fecha',t:'date'},{k:'monto',l:'Monto',t:'money',priv:1},{k:'estado',l:'Estado',t:'select',o:OPT.estadoCompra,badge:1},{k:'notas',l:'Notas',t:'textarea',wide:1}],
     cols:['descripcion','obra','proveedor','fecha','monto','estado'], title:r => r.descripcion, def:{estado:'Cotizando'} },
   documentos:{ label:'Documentos', one:'documento', sub:'Planos, contratos y presupuestos por obra, con su versión vigente.', fields:[
     {k:'nombre',l:'Nombre del documento',req:1,wide:1},{k:'obra',l:'Obra',t:'ref',ref:'obras'},{k:'categoria',l:'Categoría',t:'select',o:OPT.catDoc},
@@ -161,6 +164,13 @@ const rol = () => S.me?.rol;
 const isAdmin = () => ['titular','admin'].includes(rol());
 const isTitular = () => rol() === 'titular';
 const canFinance = isAdmin;
+// Cifras protegidas: se guardan aparte (colección «cifras») y solo administración las puede leer.
+const PRIV = { obras:['honorarios'], compras:['monto'] };
+const privKeys = col => PRIV[col] || [];
+const visFields = col => SCHEMA[col].fields.filter(f => !(f.fin || f.priv) || canFinance());
+const formFields = col => SCHEMA[col].fields.filter(f => !f.fin || canFinance());
+const HIDDEN = '<span class="muted" title="Solo administración">••••</span>';
+const privMoney = v => canFinance() ? money(v) : HIDDEN;
 function canSee(sec) {
   const r = rol(); if (['titular','admin'].includes(r)) return true;
   if (['finanzas','equipo','ajustes'].includes(sec)) return false;
@@ -217,7 +227,7 @@ const Demo = {
 
 /* ================= Datos: Firebase (Google + Firestore) ================= */
 const Fire = {
-  unsubs:[], subscribed:false, rolSub:null,
+  unsubs:[], subscribed:false, rolSub:null, raw:{}, cifras:{}, migrados:new Set(),
   async start() {
     showLoading('Conectando…');
     const v = '10.12.2', base = `https://www.gstatic.com/firebasejs/${v}/`;
@@ -276,20 +286,56 @@ const Fire = {
     this.subscribed = true; let first = true;
     this.unsubs.push(F.onSnapshot(this.wsRef(), s => { S.settings = s.data() || {}; render(); }));
     this.unsubs.push(F.onSnapshot(F.collection(this.db, 'workspaces', WS_ID, 'members'), s => { S.members = s.docs.map(d => ({ id:d.id, ...d.data() })); render(); }));
+    S.loaded = new Set(); this.cifras = {};
     COLS.forEach(col => {
-      if (col === 'finanzas' && !canFinance()) { S.data.finanzas = []; return; }
+      if (col === 'finanzas' && !canFinance()) { S.data.finanzas = []; S.loaded.add(col); return; }
       const cref = F.collection(this.db, 'workspaces', WS_ID, col);
       this.unsubs.push(F.onSnapshot(col === 'avisos' ? F.query(cref, F.where('para', '==', S.me.id)) : cref, s => {
-        S.data[col] = s.docs.map(d => ({ id:d.id, ...d.data() })); render(); if (col === 'avisos' || S.openAviso) openPendingAviso();
+        this.raw[col] = s.docs.map(d => ({ id:d.id, ...d.data() })); S.loaded.add(col);
+        if (PRIV[col]) { this.migrate(col); this.merge(col); } else S.data[col] = this.raw[col];
+        render(); if (col === 'avisos' || S.openAviso) openPendingAviso();
       }, e => console.warn(col, e.code)));
     });
+    if (canFinance()) this.unsubs.push(F.onSnapshot(F.collection(this.db, 'workspaces', WS_ID, 'cifras'), s => {
+      this.cifras = Object.fromEntries(s.docs.map(d => [d.id, d.data()])); S.loaded.add('cifras');
+      Object.keys(PRIV).forEach(c => this.merge(c)); render();
+    }, e => console.warn('cifras', e.code)));
     if (first) { showApp(); first = false; }
   },
+  // Une cada obra/compra con sus cifras privadas (solo llegan si eres administración).
+  merge(col) {
+    const rawRows = this.raw[col]; if (!rawRows) return;
+    S.data[col] = rawRows.map(r => { const c = this.cifras[`${col}__${r.id}`]; const x = { ...r };
+      if (!canFinance()) privKeys(col).forEach(k => delete x[k]);
+      else if (c) privKeys(col).forEach(k => { if (k in c) x[k] = c[k]; });
+      return x; });
+  },
+  // Mueve las cifras que aún estén dentro de la obra/compra a la colección privada «cifras».
+  migrate(col) {
+    if (!canFinance()) return;
+    const F = this.F;
+    (this.raw[col] || []).forEach(r => {
+      const keys = privKeys(col).filter(k => k in r); const tag = `${col}__${r.id}`;
+      if (!keys.length || this.migrados.has(tag)) return; this.migrados.add(tag);
+      const p = { col, ref:r.id }; keys.forEach(k => { p[k] = r[k]; });
+      const del = Object.fromEntries(keys.map(k => [k, F.deleteField()]));
+      F.setDoc(this.ref('cifras', tag), p, { merge:true }).then(() => F.updateDoc(this.ref(col, r.id), del)).catch(e => { console.warn('migrar', tag, e.code); this.migrados.delete(tag); });
+    });
+  },
+  // Separa las cifras privadas del resto. Quien no es administración solo puede escribir (no leer) y solo si escribió algo.
+  split(col, o) {
+    const main = { ...o }, priv = {}; let any = false;
+    privKeys(col).forEach(k => { if (!(k in main)) return; const v = main[k]; delete main[k];
+      if (v === '' && !canFinance()) return; priv[k] = v; any = true; });
+    return [main, any ? { col, ref:o.id, ...priv } : null];
+  },
   clean(o) { const x = {}; Object.entries(o).forEach(([k, v]) => { if (v !== undefined && k !== 'id') x[k] = v; }); return x; },
-  async add(col, o) { await this.F.setDoc(this.ref(col, o.id), this.clean(o)); },
-  async addMany(col, list) { const b = this.F.writeBatch(this.db); list.slice(0, 450).forEach(o => b.set(this.ref(col, o.id), this.clean(o))); await b.commit(); if (list.length > 450) await this.addMany(col, list.slice(450)); },
-  async update(col, id, p) { await this.F.updateDoc(this.ref(col, id), this.clean(p)); },
-  async remove(col, id) { await this.F.deleteDoc(this.ref(col, id)); },
+  async add(col, o) { const [m, c] = this.split(col, o); await this.F.setDoc(this.ref(col, o.id), this.clean(m)); if (c) await this.F.setDoc(this.ref('cifras', `${col}__${o.id}`), this.clean(c), { merge:true }); },
+  async addMany(col, list) {
+    const b = this.F.writeBatch(this.db); list.slice(0, 200).forEach(o => { const [m, c] = this.split(col, o); b.set(this.ref(col, o.id), this.clean(m)); if (c) b.set(this.ref('cifras', `${col}__${o.id}`), this.clean(c), { merge:true }); });
+    await b.commit(); if (list.length > 200) await this.addMany(col, list.slice(200)); },
+  async update(col, id, p) { const [m, c] = this.split(col, { ...p, id }); delete m.id; if (Object.keys(this.clean(m)).length) await this.F.updateDoc(this.ref(col, id), this.clean(m)); if (c) await this.F.setDoc(this.ref('cifras', `${col}__${id}`), this.clean(c), { merge:true }); },
+  async remove(col, id) { await this.F.deleteDoc(this.ref(col, id)); if (PRIV[col]) try { await this.F.deleteDoc(this.ref('cifras', `${col}__${id}`)); } catch {} },
   async saveSettings(p) { await this.F.updateDoc(this.wsRef(), p); },
   async setMember(id, p) { await this.F.updateDoc(this.ref('members', id), p); },
   async removeMember(id) { await this.F.deleteDoc(this.ref('members', id)); },
@@ -366,6 +412,7 @@ function renderNow() {
   if (key) { const n = main.querySelector(`[data-keep="${key}"]`); if (n) { n.focus(); try { n.setSelectionRange(...sel); } catch {} } }
   afterRender();
   renderFicha();
+  syncMood();
 }
 function renderSide() {
   const r = S.settings.restringidas || [];
@@ -451,7 +498,7 @@ const VIRT = {
   _visita:{ l:'Visita', r:r => `<b class="lnk" data-act="ficha" data-col="visitas" data-id="${r.id}">${esc(r.titulo)}</b><small class="nowrap">${fmtDate(r.fecha)}${r.hora ? ' · ' + esc(r.hora) : ''}</small>` },
   _asis:{ l:'Asistentes', r:r => `<span style="display:inline-flex;gap:2px">${(r.asistentes || []).map(id => avatar(member(id), 'sm')).join('') || '—'}</span>` },
   _prov:{ l:'Proveedor', r:r => `<b class="lnk" data-act="ficha" data-col="proveedores" data-id="${r.id}">${esc(r.nombre)}</b><small>${esc(r.email || '')}</small>` },
-  _comprasProv:{ l:'Compras', r:r => { const c = S.data.compras.filter(x => x.proveedor === r.id); return c.length ? `<span class="nowrap">${c.length} · ${money(sum(c, x => x.monto))}</span>` : '—'; } },
+  _comprasProv:{ l:'Compras', r:r => { const c = S.data.compras.filter(x => x.proveedor === r.id); return c.length ? `<span class="nowrap">${c.length}${canFinance() ? ' · ' + money(sum(c, x => x.monto)) : ''}</span>` : '—'; } },
   _doc:{ l:'Documento', r:r => `<b class="lnk" data-act="ficha" data-col="documentos" data-id="${r.id}">${esc(r.nombre)}</b>` },
 };
 function cell(col, key, r) {
@@ -463,7 +510,7 @@ function cell(col, key, r) {
     case 'member': return v ? `<span style="display:inline-flex;gap:6px;align-items:center">${avatar(member(v), 'sm')}${esc(mname(v))}</span>` : '—';
     case 'members': return (v || []).map(id => avatar(member(id), 'sm')).join('') || '—';
     case 'date': return `<span class="nowrap">${fmtDate(v)}</span>`;
-    case 'money': return `<span class="nowrap">${v !== '' && v != null ? money(v) : '—'}</span>`;
+    case 'money': return f.priv && !canFinance() ? HIDDEN : `<span class="nowrap">${v !== '' && v != null ? money(v) : '—'}</span>`;
     case 'url': return v ? `<a href="${esc(safeUrl(v))}" target="_blank" rel="noopener" class="btn sm">${ic('ext')} Abrir</a>` : '—';
     case 'select': return f.badge ? badge(v) : esc(v || '—');
     default: return v ? esc(v) : '—';
@@ -507,7 +554,7 @@ function viewPanel() {
     const f = finTotals(); const mes = today().slice(0, 7);
     const cobMes = sum(S.data.finanzas.filter(x => x.estado === 'Cobrado' && String(x.fecha).startsWith(mes)), x => x.monto);
     finK = `<div class="kpi"><span>Cobrado en ${MESES[d.getMonth()]}</span><b>${money(cobMes)}</b><small>Por cobrar: ${money(f.pend)}</small></div>`;
-  } else finK = `<div class="kpi"><span>Documentos</span><b>${rows('documentos').length}</b><small>en tus obras</small></div>`;
+  } else { const m = moodNow(); finK = `<div class="kpi kpi-mood"><span>Finanzas del estudio</span><b>${face(m)}</b><small>${esc(MOOD[m].l)}</small></div>`; }
   const urgentes = pend.filter(t => isLate(t) || t.prioridad === 'Urgente' || (t.vence && t.vence <= addDays(3))).sort(byDate('vence')).slice(0, 7);
   const pil = PILARES[(new Date().getDate()) % PILARES.length];
   return `<header class="sec-head"><div><div class="eyebrow" style="margin-bottom:10px">${esc(S.settings.nombre || 'NOZ arquitectos')} · ${fecha}</div><h1>${saludo}, ${esc(S.me.alias || aliasFrom(S.me.nombre))}</h1><p>Esto es lo que toca hoy en el estudio.</p></div>
@@ -647,6 +694,39 @@ function finTotals() {
   const gastos = sum(S.data.compras.filter(c => c.estado !== 'Cotizando'), c => c.monto);
   return { pact, cob, pend:Math.max(0, pact - cob), gastos, prog:sum(fin.filter(x => x.estado === 'Por cobrar'), x => x.monto) };
 }
+/* ---------- Carita de finanzas (lo único que ve el resto del equipo) ---------- */
+const MOOD = { feliz:{ l:'Vamos bien', d:'Los cobros están al día.' }, normal:{ l:'Estable', d:'Hay cobros por ponerse al día.' }, triste:{ l:'Hay que ajustar', d:'Hay cobros muy atrasados.' } };
+// Regla automática: triste si alguna cuota «Por cobrar» lleva más de 30 días vencida; normal si hay alguna vencida
+// o no se cobró nada en los últimos 45 días (habiendo obras con honorarios); feliz en los demás casos.
+function moodAuto() {
+  const fin = S.data.finanzas, hoy = today();
+  const venc = fin.filter(x => x.estado === 'Por cobrar' && x.fecha && x.fecha < hoy);
+  if (venc.some(x => x.fecha < addDays(-30))) return 'triste';
+  const activo = fin.length || S.data.obras.some(o => num(o.honorarios));
+  const cobReciente = fin.some(x => x.estado === 'Cobrado' && x.fecha && x.fecha >= addDays(-45));
+  if (venc.length || (activo && !cobReciente)) return 'normal';
+  return 'feliz';
+}
+function moodNow() {
+  if (canFinance()) return S.settings.animoManual || moodAuto();
+  return (S.settings.animo && MOOD[S.settings.animo.cara]) ? S.settings.animo.cara : 'normal';
+}
+const face = (m, cls = 'face') => `<svg class="${cls} face-${m}" viewBox="0 0 24 24" aria-label="${esc(MOOD[m].l)}">${FACE[m]}</svg>`;
+// Administración publica la carita en el espacio para que el resto la vea sin acceder a las cifras.
+let moodBusy = false;
+function syncMood() {
+  if (!canFinance() || moodBusy) return;
+  if (S.mode === 'firebase' && !['finanzas','obras','cifras'].every(c => S.loaded && S.loaded.has(c))) return;
+  const m = moodNow(); if (S.settings.animo && S.settings.animo.cara === m) return;
+  moodBusy = true; Promise.resolve(db.saveSettings({ animo:{ cara:m, fecha:nowISO() } })).finally(() => { moodBusy = false; });
+}
+function moodCard() {
+  const m = moodNow(), man = S.settings.animoManual || '';
+  return `<section class="card mood-card" style="margin-bottom:16px"><div class="card-h"><h2>Lo que ve el equipo</h2><span class="muted small">Sin cifras, solo esta carita</span></div>
+   <div class="mood-row">${face(m)}<div class="grow"><b>${esc(MOOD[m].l)}</b><small class="muted">${man ? 'Elegida a mano por administración.' : `Automática: ${esc(MOOD[m].d.toLowerCase())}`}</small></div></div>
+   <div class="seg">${[['','Automática'],['feliz','Feliz'],['normal','Normal'],['triste','Triste']].map(([v, l]) => `<button class="btn sm ${man === v ? 'pri' : ''}" data-act="mood" data-v="${v}">${l}</button>`).join('')}</div>
+   <p class="muted small" style="margin:10px 0 0">Automática: triste si alguna cuota «Por cobrar» lleva más de 30 días vencida; normal si hay cuotas vencidas o no se cobró nada en 45 días; feliz si todo está al día.</p></section>`;
+}
 function viewFinanzas() {
   const f = finTotals(); const fin = S.data.finanzas;
   const obras = S.data.obras.filter(o => num(o.honorarios) || fin.some(x => x.obra === o.id)).map(o => {
@@ -659,6 +739,7 @@ function viewFinanzas() {
    <div class="kpi"><span>Cobrado</span><b>${money(f.cob)}</b><small>de ${money(f.pact)} pactados</small></div>
    <div class="kpi"><span>Cuotas programadas</span><b>${money(f.prog)}</b><small>registradas como «Por cobrar»</small></div>
    <div class="kpi"><span>Compras y pedidos</span><b>${money(f.gastos)}</b><small>pedidos, recibidos y pagados</small></div></div>
+  ${moodCard()}
   <section class="card" style="margin-bottom:16px"><div class="card-h"><h2>Honorarios por obra</h2><span class="muted small">Ordenado por lo que falta cobrar</span></div>
    ${obras.length ? `<div style="overflow-x:auto"><table class="tbl stack"><thead><tr><th>Obra</th><th class="num">Pactado</th><th class="num">Cobrado</th><th class="num">Por cobrar</th><th style="width:22%">Avance de cobro</th><th class="num">Compras</th></tr></thead><tbody>
    ${obras.map(x => `<tr><td class="first" data-l="Obra"><b class="lnk" data-act="ficha" data-col="obras" data-id="${x.o.id}">${esc(x.o.nombre)}</b><small class="mono">${esc(x.o.codigo || '')}</small></td><td class="num" data-l="Pactado">${money(x.h)}</td><td class="num" data-l="Cobrado">${money(x.cob)}</td><td class="num" data-l="Por cobrar"><b>${money(x.pend)}</b></td><td data-l="Avance"><div class="prog"><div class="bar ${x.p === 100 ? 'ok' : ''}"><i style="width:${x.p}%"></i></div><span>${x.p}%</span></div></td><td class="num" data-l="Compras">${money(x.gas)}</td></tr>`).join('')}
@@ -823,11 +904,11 @@ function defaults(col) {
 function openForm(col, id, preset = {}) {
   const sc = SCHEMA[col]; const r = id ? byId(col, id) : { ...defaults(col), ...preset };
   if (!r) return;
-  const fields = sc.fields.filter(f => !f.fin || canFinance());
-  modal(id ? `Editar ${sc.one}` : nuevo(col), `<form class="form" id="mform">${fields.map(f => `<label class="fld ${f.wide ? 'wide' : ''}"><span>${esc(f.l)}${f.req ? ' *' : ''}</span>${fieldInput(f, r[f.k] ?? '')}</label>`).join('')}</form>`,
+  const fields = formFields(col); const blind = f => f.priv && !canFinance();
+  modal(id ? `Editar ${sc.one}` : nuevo(col), `<form class="form" id="mform">${fields.map(f => `<label class="fld ${f.wide ? 'wide' : ''}"><span>${esc(f.l)}${f.req ? ' *' : ''}</span>${blind(f) ? fieldInput(f, '').replace('<input', `<input placeholder="${id ? 'Déjalo vacío para no cambiarlo' : 'Solo administración verá este monto'}"`) : fieldInput(f, r[f.k] ?? '')}${blind(f) ? '<small class="muted">Solo administración ve los montos.</small>' : ''}</label>`).join('')}</form>`,
     async fd => {
       const v = {};
-      fields.forEach(f => { if (f.t === 'members') v[f.k] = fd.getAll(f.k); else if (f.t === 'money' || f.t === 'number') { const x = fd.get(f.k); v[f.k] = x === '' ? '' : num(x); } else v[f.k] = String(fd.get(f.k) ?? '').trim(); });
+      fields.forEach(f => { if (f.t === 'members') v[f.k] = fd.getAll(f.k); else if (f.t === 'money' || f.t === 'number') { const x = fd.get(f.k); if (x === '' && blind(f)) return; v[f.k] = x === '' ? '' : num(x); } else v[f.k] = String(fd.get(f.k) ?? '').trim(); });
       if (col === 'obras' && !v.codigo) v.codigo = id ? (r.codigo || nextCode()) : nextCode();
       if (id) { await db.update(col, id, v); notifyAssign(col, { ...r, ...v }, r); toast('Cambios guardados'); }
       else { const o = { id:newId(), creado:nowISO(), creadoPor:S.me.id, ...v }; await db.add(col, o); notifyAssign(col, o, null); toast(`${sc.one[0].toUpperCase() + sc.one.slice(1)} ${FEM.has(col) ? 'creada' : 'creado'}`); }
@@ -869,10 +950,10 @@ function renderFicha(force) {
     extra += related('tareas', S.data.tareas.filter(t => t.obra === id).sort(byDate('vence')), t => `<b class="${t.estado === 'Hecha' ? 'done-t' : ''}">${esc(t.titulo)}</b><small>${esc(mname(t.responsable))} · ${fmtDate(t.vence)}</small>`, t => isLate(t) ? badge('Atrasada') : badge(t.estado), { obra:id }, `Tareas · ${p.d}/${p.t} hechas`);
     extra += related('visitas', S.data.visitas.filter(v => v.obra === id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha))), v => `<b>${esc(v.titulo)}</b><small>${fmtDate(v.fecha)} ${esc(v.hora || '')}</small>`, v => esc(v.tipo || ''), { obra:id });
     extra += related('documentos', S.data.documentos.filter(d => d.obra === id), d => `<b>${esc(d.nombre)}</b><small>${esc(d.categoria || '')} · ${esc(d.version || '')}</small>`, d => d.enlace ? `<a class="btn sm" href="${esc(safeUrl(d.enlace))}" target="_blank" rel="noopener" data-stop="1">${ic('ext')}</a>` : '', { obra:id });
-    extra += related('compras', S.data.compras.filter(c => c.obra === id), c => `<b>${esc(c.descripcion)}</b><small>${esc(refLabel('proveedores', c.proveedor))} · ${money(c.monto)}</small>`, c => badge(c.estado), { obra:id });
+    extra += related('compras', S.data.compras.filter(c => c.obra === id), c => `<b>${esc(c.descripcion)}</b><small>${esc(refLabel('proveedores', c.proveedor))} · ${privMoney(c.monto)}</small>`, c => badge(c.estado), { obra:id });
   }
   if (col === 'clientes') extra += related('obras', S.data.obras.filter(o => o.cliente === id), o => `<b>${esc(o.nombre)}</b><small class="mono">${esc(o.codigo || '')}</small>`, o => badge(o.estado), { cliente:id });
-  if (col === 'proveedores') extra += related('compras', S.data.compras.filter(c => c.proveedor === id), c => `<b>${esc(c.descripcion)}</b><small>${esc(obraShort(c.obra))} · ${money(c.monto)}</small>`, c => badge(c.estado), { proveedor:id });
+  if (col === 'proveedores') extra += related('compras', S.data.compras.filter(c => c.proveedor === id), c => `<b>${esc(c.descripcion)}</b><small>${esc(obraShort(c.obra))} · ${privMoney(c.monto)}</small>`, c => badge(c.estado), { proveedor:id });
   const withComments = col === 'obras' || col === 'tareas';
   const cm = (r.comentarios || []);
   const comments = withComments ? `<section><div class="sub-h"><h3>Comentarios</h3><span class="muted small">Escribe @ para mencionar</span></div><div class="comments">
@@ -912,7 +993,7 @@ function loadXLSX() {
   return xlsxP || (xlsxP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = () => { xlsxP = null; no(new Error('No se pudo cargar el lector de Excel')); }; document.head.appendChild(s); }));
 }
 function exportRowsOf(col) {
-  const sc = SCHEMA[col]; const fields = sc.fields.filter(f => !f.fin || canFinance());
+  const fields = visFields(col);
   return rows(col).map(r => Object.fromEntries(fields.map(f => { const v = r[f.k];
     let out = f.t === 'ref' ? refLabel(f.ref, v) : f.t === 'member' ? mname(v) : f.t === 'members' ? (v || []).map(mname).join(', ') : f.t === 'date' ? (v ? fmtDate(v) : '') : (v ?? '');
     return [f.l, out]; })));
@@ -928,7 +1009,7 @@ function openExport(col) {
 }
 async function exportXLSX(col, template) {
   try { const X = await loadXLSX(); const wb = X.utils.book_new();
-    const data = template ? [Object.fromEntries(SCHEMA[col].fields.filter(f => !f.fin || canFinance()).map(f => [f.l, '']))] : exportRowsOf(col);
+    const data = template ? [Object.fromEntries(formFields(col).map(f => [f.l, '']))] : exportRowsOf(col);
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(data), SCHEMA[col].label.slice(0, 30));
     X.writeFile(wb, `NOZ-${col}${template ? '-plantilla' : ''}-${today()}.xlsx`); toast('Archivo descargado');
   } catch (e) { toast(e.message); }
@@ -949,7 +1030,7 @@ function toISODate(v) {
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10); return '';
 }
 function mapImport(col, raw) {
-  const fields = SCHEMA[col].fields.filter(f => !f.fin || canFinance());
+  const fields = formFields(col);
   const findRef = (rc, v) => { const n = norm(v); if (!n) return ''; const r = S.data[rc].find(x => norm(refLabel(rc, x.id)) === n || norm(x.nombre) === n || norm(x.codigo) === n || norm(x.titulo) === n); return r ? r.id : ''; };
   const findMem = v => { const n = norm(v); const m = S.members.find(x => norm(x.nombre) === n || norm(x.alias) === n || norm(x.email) === n); return m ? m.id : ''; };
   return raw.map(row => {
@@ -964,7 +1045,7 @@ function mapImport(col, raw) {
   }).filter(o => fields.filter(f => f.req && f.t !== 'ref').every(f => o[f.k]));
 }
 function previewImport(col, raw) {
-  const list = mapImport(col, raw); const sc = SCHEMA[col]; const cols = sc.fields.filter(f => !f.fin || canFinance()).slice(0, 4);
+  const list = mapImport(col, raw); const sc = SCHEMA[col]; const cols = visFields(col).slice(0, 4);
   modal(`Importar ${sc.label.toLowerCase()}`, list.length ? `<p style="margin:0 0 10px">Se encontraron <b>${list.length}</b> filas válidas de ${raw.length}. Las columnas se reconocen por su título (por ejemplo «${esc(cols[0].l)}»).</p>
    <div style="overflow-x:auto"><table class="tbl"><thead><tr>${cols.map(f => `<th>${esc(f.l)}</th>`).join('')}</tr></thead><tbody>${list.slice(0, 5).map(o => `<tr>${cols.map(f => `<td>${cell(col, f.k, o)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${list.length > 5 ? `<p class="small muted">y ${list.length - 5} más…</p>` : ''}`
    : `<p style="margin:0">No se encontraron filas válidas. Descarga la plantilla desde «Exportar» para ver los títulos de columna esperados.</p>`,
@@ -1048,6 +1129,7 @@ document.addEventListener('click', async e => {
       return S.settings.pinHash ? go() : openPinSetup(go);
     }
     case 'relock': S.unlocked.delete(sec); setUnlocked(); return render();
+    case 'mood': if (!canFinance()) return; return db.saveSettings({ animoManual:el.dataset.v || '' });
     case 'setpin': return openPinSetup();
     case 'copy': try { await navigator.clipboard.writeText(el.dataset.v); toast('Enlace copiado'); } catch { toast('Copia el enlace manualmente'); } return;
     case 'approve': return openMember(id, true);
