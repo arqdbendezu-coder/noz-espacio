@@ -851,7 +851,7 @@ async function notify(para, texto, col, refId) {
 }
 
 /* ---------- Ficha ---------- */
-function openFicha(col, id) { S.ficha = { col, id }; S.ui.draft = ''; renderFicha(true); }
+function openFicha(col, id) { S.ficha = { col, id }; S.ui.draft = ''; delete Fotos.cache[Fotos.key(col, id)]; renderFicha(true); }
 function closeFicha() { S.ficha = null; $('#drawer').innerHTML = ''; }
 function renderFicha(force) {
   const box = $('#drawer'); if (!box) return;
@@ -880,7 +880,7 @@ function renderFicha(force) {
     ${canComment() ? `<form data-form="comment" class="cbox" style="display:grid;gap:8px"><div class="mpop" id="mpop" hidden></div><textarea class="inp" name="t" data-mention="1" rows="2" placeholder="Escribe un comentario… usa @Nombre para avisar a alguien">${esc(S.ui.draft)}</textarea><div style="display:flex;justify-content:flex-end"><button class="btn sm pri">Comentar</button></div></form>` : ''}</div></section>` : '';
   box.innerHTML = `<div class="drawer-scrim" data-act="fclose"></div><aside class="drawer" role="dialog" aria-label="Ficha"><div class="drawer-h"><div class="t"><small>${esc(sc.one[0].toUpperCase() + sc.one.slice(1))}${r.codigo ? ' · <span class="mono">' + esc(r.codigo) + '</span>' : ''}</small><h2 style="font-size:22px;margin-top:2px">${esc(sc.title(r))}</h2></div>
    ${ed ? `<button class="btn sm" data-act="edit" data-col="${col}" data-id="${id}">${ic('edit')} Editar</button>` : ''}<button class="ibtn" data-act="fclose" aria-label="Cerrar">${ic('x')}</button></div>
-   <div class="drawer-b"><div class="cartela">${cartela}</div>${r.notas ? `<section><h3 style="margin-bottom:6px">Notas</h3><p style="margin:0;white-space:pre-wrap">${mentionHtml(r.notas)}</p></section>` : ''}${extra}${comments}
+   <div class="drawer-b"><div class="cartela">${cartela}</div>${r.notas ? `<section><h3 style="margin-bottom:6px">Notas</h3><p style="margin:0;white-space:pre-wrap">${mentionHtml(r.notas)}</p></section>` : ''}${extra}${Fotos.box(col, id)}${comments}
    ${ed ? `<div><button class="btn sm ghost danger" data-act="del" data-col="${col}" data-id="${id}">${ic('trash')} Eliminar ${sc.one}</button></div>` : ''}</div></aside>`;
   S.fichaDirty = false;
 }
@@ -1178,6 +1178,114 @@ function seed() {
   return { settings:{ nombre:'NOZ Arquitectos', moneda:'S/', restringidas:[], pinHash:'' }, members:M, meId:'u_diego',
     data:{ clientes:C, obras:O, tareas:T, visitas:V, proveedores:P, compras:CO, documentos:DO, finanzas:FI, avisos:AV } };
 }
+
+/* ================= Fotos ================= */
+// Las fotos se achican en el teléfono (máx. 1600 px, JPG) y se guardan en Firestore, sin Firebase Storage (que exige plan de pago).
+// fotos/{id}: datos + miniatura (para la galería) · fotosimg/{id}: la foto grande (solo se baja al abrirla).
+const FOTO_COLS = ['obras','visitas','tareas','documentos','compras'];
+const IFOTO = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>';
+const Fotos = {
+  cache:{}, loading:{}, mem:[], memImg:{}, busy:'',
+  key(col, id) { return col + '/' + id; },
+  obraDe(col, id) { if (col === 'obras') return id; const r = byId(col, id); return (r && r.obra) || ''; },
+  canAdd() { return canComment() && rol() !== 'invitado'; },
+  canDel(f) { return isAdmin() || f.autor === S.me.id; },
+  async list(col, id) {
+    const campo = col === 'obras' ? 'obra' : 'padre', valor = col === 'obras' ? id : this.key(col, id);
+    if (S.mode !== 'firebase') return this.mem.filter(f => f[campo] === valor);
+    const F = Fire.F, q = F.query(F.collection(Fire.db, 'workspaces', WS_ID, 'fotos'), F.where(campo, '==', valor));
+    return (await F.getDocs(q)).docs.map(d => ({ id:d.id, ...d.data() }));
+  },
+  load(col, id, force) {
+    const k = this.key(col, id); if (this.loading[k] || (!force && this.cache[k])) return;
+    this.loading[k] = true;
+    this.list(col, id).then(l => { this.cache[k] = l.sort((a, b) => String(b.creado).localeCompare(String(a.creado))); })
+      .catch(e => { console.warn('fotos', e); this.cache[k] = []; })
+      .finally(() => { this.loading[k] = false; if (S.ficha && S.ficha.col === col && S.ficha.id === id) renderFicha(); });
+  },
+  refresh() { this.cache = {}; if (S.ficha) this.load(S.ficha.col, S.ficha.id, true); },
+  box(col, id) {
+    if (!FOTO_COLS.includes(col)) return '';
+    const k = this.key(col, id), l = this.cache[k];
+    if (!l) this.load(col, id);
+    const add = this.canAdd() ? `<button class="btn sm" data-act="foto-add" data-col="${col}" data-id="${id}" ${this.busy ? 'disabled' : ''}>${IFOTO} Subir fotos</button>` : '';
+    const grid = !l ? '<p class="muted small" style="margin:0">Cargando fotos…</p>'
+      : l.length ? `<div class="fotos">${l.map(f => `<button class="foto" data-act="foto-ver" data-id="${f.id}" data-k="${esc(k)}" aria-label="Ver foto"><img src="${esc(f.mini)}" alt="" loading="lazy"></button>`).join('')}</div>`
+      : `<p class="muted small" style="margin:0">${this.canAdd() ? 'Toca «Subir fotos» para tomar una con la cámara o elegirla de tu galería.' : 'Sin fotos todavía.'}</p>`;
+    return `<section><div class="sub-h"><h3>Fotos <span class="muted small">${l ? '(' + l.length + ')' : ''}</span></h3>${add}</div>${this.busy ? `<p class="small" style="margin:0 0 8px"><b>${esc(this.busy)}</b></p>` : ''}${grid}</section>`;
+  },
+  pick(col, id) {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.style.display = 'none';
+    document.body.appendChild(i);
+    i.onchange = () => { const files = [...i.files]; i.remove(); if (files.length) this.upload(col, id, files); };
+    i.click();
+  },
+  // Achica la foto en el teléfono: devuelve un JPG en texto (data URL) que no pasa de `max` caracteres.
+  async shrink(file, lado, calidad, max) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('formato no compatible')); im.src = url; });
+      let s = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight)), q = calidad, out = '';
+      for (let n = 0; n < 8; n++) {
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * s)); c.height = Math.max(1, Math.round(img.naturalHeight * s));
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q); c.width = c.height = 0;
+        if (out.length <= max) return { data:out, w:Math.round(img.naturalWidth * s), h:Math.round(img.naturalHeight * s) };
+        if (q > 0.5) q -= 0.1; else s *= 0.8;
+      }
+      throw new Error('la foto es demasiado grande');
+    } finally { URL.revokeObjectURL(url); }
+  },
+  async upload(col, id, files) {
+    const obra = this.obraDe(col, id), padre = this.key(col, id); let ok = 0;
+    for (let n = 0; n < files.length; n++) {
+      this.busy = `Subiendo foto ${n + 1} de ${files.length}…`; renderFicha();
+      try {
+        const big = await this.shrink(files[n], 1600, 0.75, 900000), mini = await this.shrink(files[n], 360, 0.6, 60000);
+        const f = { id:newId(), obra, padre, mini:mini.data, ancho:big.w, alto:big.h, autor:S.me.id, creado:nowISO() };
+        if (S.mode === 'firebase') {
+          const F = Fire.F, b = F.writeBatch(Fire.db);
+          b.set(Fire.ref('fotosimg', f.id), { img:big.data, autor:S.me.id });
+          b.set(Fire.ref('fotos', f.id), Fire.clean(f));
+          await b.commit();
+        } else { this.mem.push(f); this.memImg[f.id] = big.data; }
+        ok++;
+      } catch (e) { console.error(e); toast(e.code === 'permission-denied' ? 'Tu rol no permite subir fotos.' : `No se pudo subir la foto ${n + 1}: ${e.message || e}`); }
+    }
+    this.busy = ''; this.refresh(); renderFicha();
+    if (ok) toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`);
+  },
+  find(k, id) { return (this.cache[k] || []).find(f => f.id === id); },
+  async img(id) {
+    if (S.mode !== 'firebase') return this.memImg[id] || '';
+    const s = await Fire.F.getDoc(Fire.ref('fotosimg', id)); return s.exists() ? s.data().img : '';
+  },
+  async view(k, id) {
+    const f = this.find(k, id); if (!f) return;
+    const [pc, pid] = String(f.padre || '').split('/'); const pr = byId(pc, pid);
+    const titulo = pr && SCHEMA[pc] ? SCHEMA[pc].title(pr) : obraShort(f.obra);
+    modal('Foto', `<div class="foto-ver"><img id="foto-img" src="${esc(f.mini)}" alt="">
+      <p class="small muted" style="margin:10px 0 12px">${esc(titulo || '')} · ${esc(mname(f.autor) || 'Alguien')} · ${fmtWhen(f.creado)}</p>
+      <p class="small muted" style="margin:0 0 12px">Para guardarla en tu iPhone o iPad, mantén el dedo sobre la foto y elige «Guardar en Fotos».</p>
+      ${this.canDel(f) ? `<button class="btn sm ghost danger" data-act="foto-del" data-id="${f.id}" data-k="${esc(k)}">${ic('trash')} Eliminar foto</button>` : ''}</div>`, null, '', '');
+    try { const big = await this.img(id); const el = $('#foto-img'); if (big && el) el.src = big; } catch (e) { console.warn(e); }
+  },
+  async del(k, id) {
+    try {
+      if (S.mode === 'firebase') { const F = Fire.F, b = F.writeBatch(Fire.db); b.delete(Fire.ref('fotos', id)); b.delete(Fire.ref('fotosimg', id)); await b.commit(); }
+      else { this.mem = this.mem.filter(f => f.id !== id); delete this.memImg[id]; }
+      toast('Foto eliminada');
+    } catch (e) { console.error(e); toast(e.code === 'permission-denied' ? 'Solo quien la subió o un administrador puede eliminarla.' : 'No se pudo eliminar: ' + (e.message || e)); }
+    this.refresh();
+  },
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act^="foto-"]'); if (!el) return;
+  const { act, col, id, k } = el.dataset;
+  if (act === 'foto-add') return Fotos.pick(col, id);
+  if (act === 'foto-ver') return Fotos.view(k, id);
+  if (act === 'foto-del') return confirmBox('Eliminar foto', '¿Eliminar esta foto? Esta acción no se puede deshacer.', () => Fotos.del(k, id));
+});
 
 /* ================= Inicio ================= */
 try { const th = store.get('noz-theme', null); if (th) document.documentElement.dataset.theme = th; } catch {}
