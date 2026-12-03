@@ -17,6 +17,17 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.token.email == titularEmail() && request.resource.data.owner == request.auth.uid;
       allow update: if isAdmin(ws);
 
+      // Fotos (achicadas en el teléfono): fotos = miniatura y datos, fotosimg = foto grande.
+      // Todo el equipo que puede editar sube fotos; las borra quien la subió o administración.
+      match /fotos/{id} {
+        allow create: if canWrite(ws) && request.resource.data.autor == request.auth.uid;
+        allow delete: if canWrite(ws) && (resource.data.autor == request.auth.uid || isAdmin(ws));
+      }
+      match /fotosimg/{id} {
+        allow create: if canWrite(ws) && request.resource.data.autor == request.auth.uid;
+        allow delete: if canWrite(ws) && (resource.data.autor == request.auth.uid || isAdmin(ws));
+      }
+
       match /members/{uid} {
         allow read: if approved(ws) || (signedIn() && request.auth.uid == uid);
         // Solicitud de acceso desde el enlace de invitación: siempre entra como pendiente.
