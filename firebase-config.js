@@ -12,3 +12,6 @@ window.NOZ_FIREBASE_CONFIG = {
 };
 window.NOZ_TITULAR_EMAIL = "info@nozarquitectos.com";
 window.NOZ_WORKSPACE_ID = "noz-arquitectos";
+// Notificaciones al celular (enviador en Cloudflare). La clave pública puede ser pública.
+window.NOZ_PUSH_URL = "https://noz-avisos.spring-flower-0c67.workers.dev/";
+window.NOZ_VAPID_PUBLIC = "BLZ9j5YpexI6KwGIeyKBOLdcREkovsI-VX-L_LdaVbx4VgI1j1NVzT4tAmD7khRpcf0lOidnbcczhHBHHw1cfKA";

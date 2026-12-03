@@ -730,7 +730,7 @@ async function renderPushCard() {
   const st = await Push.state();
   const msg = { off:'Todavía no está conectado el servicio que envía las notificaciones.', ios:'En iPhone y iPad primero agrega NOZ a la pantalla de inicio (Safari → Compartir → Agregar a inicio) y ábrela desde ese ícono.', unsupported:'Este navegador no permite notificaciones. Usa Safari (iPhone) o Chrome (Android).', denied:'Bloqueaste las notificaciones. Actívalas en Ajustes del teléfono → Notificaciones → NOZ.', idle:'Recibe en este dispositivo los avisos cuando te asignen una tarea, completen una que creaste o te mencionen con @.', on:'Activadas en este dispositivo.' }[st];
   box.innerHTML = `<h2>Notificaciones en este celular</h2><p class="muted small" style="margin:6px 0 12px">${msg}</p>
-    ${st === 'idle' ? `<button class="btn pri" data-act="push-on">${ic('bell')} Activar notificaciones</button>` : ''}${st === 'on' ? `<button class="btn" data-act="push-off">Desactivar</button>` : ''}`;
+    ${st === 'idle' ? `<button class="btn pri" data-act="push-on">${ic('bell')} Activar notificaciones</button>` : ''}${st === 'on' ? `<div class="sec-actions"><button class="btn pri" data-act="push-test">${ic('bell')} Enviarme una prueba</button><button class="btn" data-act="push-off">Desactivar</button></div>` : ''}`;
 }
 
 /* ---------- Ajustes ---------- */
@@ -1055,6 +1055,7 @@ document.addEventListener('click', async e => {
     case 'reject': { const m = member(id); return confirmBox('Rechazar solicitud', `¿Rechazar el acceso de ${esc(m.nombre)}?`, () => db.setMember(id, { estado:'rechazado', rol:'pendiente' }), 'Rechazar'); }
     case 'as': { const m = member(id); if (!m) return; S.me = m; Demo.save(); closeFicha(); if (!canSee(S.ui.sec)) S.ui.sec = 'panel'; toast(`Ahora ves el sistema como ${m.nombre}`); return render(); }
     case 'push-on': return Push.enable().catch(e => { console.error(e); toast('No se pudo activar: ' + (e.message || e)); });
+    case 'push-test': notify(S.me.id, 'Prueba: las notificaciones de NOZ llegan a este celular.', 'tareas', ''); return toast('Prueba enviada. Llega en unos segundos.');
     case 'push-off': return Push.disable().catch(e => toast('No se pudo desactivar: ' + (e.message || e)));
     case 'install': if (S.install) { S.install.prompt(); S.install = null; } return;
     case 'mpick': { const ta = $('textarea[data-mention]'); if (!ta) return; const pos = ta.selectionStart; const before = ta.value.slice(0, pos).replace(/@[\p{L}\p{N}_]*$/u, '@' + el.dataset.v + ' '); ta.value = before + ta.value.slice(pos); S.ui.draft = ta.value; $('#mpop').hidden = true; ta.focus(); ta.setSelectionRange(before.length, before.length); return; }
